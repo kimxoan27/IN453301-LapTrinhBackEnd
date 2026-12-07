@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("EduHub.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+1221f83294ef30f2bae0fbebf0dcd7609b4814f8")]
 [assembly: System.Reflection.AssemblyProductAttribute("EduHub.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("EduHub.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

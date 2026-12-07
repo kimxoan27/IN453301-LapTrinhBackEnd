@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "D:\\Nam3\\HK1_NH_2627\\BackEnd\\IN4533-BT02-0024419414\\src\\EduHub.Api.csproj": {}
+    "D:\\Nam3\\HK1_NH_2627\\BackEnd\\IN453301-LapTrinhBackEnd\\IN4533-BT02-0024419414\\src\\EduHub.Api.csproj": {}
   },
   "projects": {
-    "D:\\Nam3\\HK1_NH_2627\\BackEnd\\IN4533-BT02-0024419414\\src\\EduHub.Api.csproj": {
+    "D:\\Nam3\\HK1_NH_2627\\BackEnd\\IN453301-LapTrinhBackEnd\\IN4533-BT02-0024419414\\src\\EduHub.Api.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "D:\\Nam3\\HK1_NH_2627\\BackEnd\\IN4533-BT02-0024419414\\src\\EduHub.Api.csproj",
+        "projectUniqueName": "D:\\Nam3\\HK1_NH_2627\\BackEnd\\IN453301-LapTrinhBackEnd\\IN4533-BT02-0024419414\\src\\EduHub.Api.csproj",
         "projectName": "EduHub.Api",
-        "projectPath": "D:\\Nam3\\HK1_NH_2627\\BackEnd\\IN4533-BT02-0024419414\\src\\EduHub.Api.csproj",
+        "projectPath": "D:\\Nam3\\HK1_NH_2627\\BackEnd\\IN453301-LapTrinhBackEnd\\IN4533-BT02-0024419414\\src\\EduHub.Api.csproj",
         "packagesPath": "C:\\Users\\minhv\\.nuget\\packages\\",
-        "outputPath": "D:\\Nam3\\HK1_NH_2627\\BackEnd\\IN4533-BT02-0024419414\\src\\obj\\",
+        "outputPath": "D:\\Nam3\\HK1_NH_2627\\BackEnd\\IN453301-LapTrinhBackEnd\\IN4533-BT02-0024419414\\src\\obj\\",
         "projectStyle": "PackageReference",
         "fallbackFolders": [
           "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"

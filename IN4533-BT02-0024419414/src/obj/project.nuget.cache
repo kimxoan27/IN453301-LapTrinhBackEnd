@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "/jZO/EZTK3w=",
+  "dgSpecHash": "XrXcUESPDtM=",
   "success": true,
-  "projectFilePath": "D:\\Nam3\\HK1_NH_2627\\BackEnd\\IN4533-BT02-0024419414\\src\\EduHub.Api.csproj",
+  "projectFilePath": "D:\\Nam3\\HK1_NH_2627\\BackEnd\\IN453301-LapTrinhBackEnd\\IN4533-BT02-0024419414\\src\\EduHub.Api.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\minhv\\.nuget\\packages\\microsoft.extensions.dependencyinjection.abstractions\\8.0.0\\microsoft.extensions.dependencyinjection.abstractions.8.0.0.nupkg.sha512",
     "C:\\Users\\minhv\\.nuget\\packages\\microsoft.extensions.logging.abstractions\\8.0.0\\microsoft.extensions.logging.abstractions.8.0.0.nupkg.sha512",
