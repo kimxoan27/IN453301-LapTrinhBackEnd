@@ -31,19 +31,18 @@ public class MemberService : IMemberService
             .Select(m => new MemberDto(m.Id, m.FullName, m.Email))
             .FirstOrDefaultAsync();
 
-    // TODO(ch3c-T2): duplicate email -> LogWarning WITHOUT the email (it is personal data; it may appear in the HTTP
-    //   response but never in the log). Success -> LogInformation("Created member {MemberId}", id): the id only, no name, no email.
     public async Task<ServiceResult<MemberDto>> CreateAsync(CreateMemberRequest request)
     {
         var entity = request.ToEntity();
         if (await _db.Members.AnyAsync(m => m.Email == entity.Email))
         {
-            // The email is personal data: it goes in the HTTP response the caller asked for, never in the log.
+            _log.LogWarning("Create member rejected: email already exists");
             return ServiceResult<MemberDto>.Conflict($"Email '{entity.Email}' is already in use.");
         }
 
         _db.Members.Add(entity);
         await _db.SaveChangesAsync();
+        _log.LogInformation("Created member {MemberId}", entity.Id);
         return ServiceResult<MemberDto>.Ok(entity.ToDto());
     }
 }

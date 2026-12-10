@@ -1,3 +1,5 @@
+using Serilog.Context;
+
 namespace EduHub.Api.Middleware;
 
 /// <summary>
@@ -11,15 +13,39 @@ public class CorrelationIdMiddleware
     private readonly RequestDelegate _next;
     public CorrelationIdMiddleware(RequestDelegate next) => _next = next;
 
-    // TODO(ch3c-T2):
-    //   1. Read the X-Correlation-Id request header. Accept it only when it is safe: not empty, at most 64 characters,
-    //      and only ASCII letters, digits, '-' and '_' (the value ends up in log files: no log injection).
-    //      Otherwise create one with Guid.NewGuid().ToString("N").
-    //   2. Write the id to the response header X-Correlation-Id.
-    //   3. using (LogContext.PushProperty("CorrelationId", id)) { await _next(ctx); }
-    //      (LogContext comes from Serilog.Context; Enrich.FromLogContext() in Program.cs copies the property into every event.)
     public async Task InvokeAsync(HttpContext ctx)
     {
-        await _next(ctx);
+        // 1 - Yêu cầu: đọc ID từ request; chỉ nhận giá trị an toàn, nếu không thì tạo ID mới.
+        var id = ctx.Request.Headers[HeaderName].ToString();
+        if (!IsSafe(id))
+            id = Guid.NewGuid().ToString("N");
+
+        // 2 - Yêu cầu: gửi ID đã chọn về client trong response header.
+        ctx.Response.Headers[HeaderName] = id;
+
+        // 3 - Yêu cầu: gắn ID vào mọi log phát sinh trong lúc xử lý request.
+        using (LogContext.PushProperty("CorrelationId", id))
+        {
+            await _next(ctx);
+        }
+    }
+
+    // Kiểm tra ID không rỗng, dài tối đa 64 ký tự và chỉ gồm chữ ASCII, chữ số, '-' hoặc '_'.
+    private static bool IsSafe(string value)
+    {
+        if (string.IsNullOrEmpty(value) || value.Length > 64)
+            return false;
+
+        foreach (var character in value)
+        {
+            var isAsciiLetter = character >= 'A' && character <= 'Z'
+                                || character >= 'a' && character <= 'z';
+            var isAsciiDigit = character >= '0' && character <= '9';
+
+            if (!isAsciiLetter && !isAsciiDigit && character != '-' && character != '_')
+                return false;
+        }
+
+        return true;
     }
 }

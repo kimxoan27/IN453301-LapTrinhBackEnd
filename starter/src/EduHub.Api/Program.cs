@@ -91,8 +91,10 @@ if (!EF.IsDesignTime)
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-// TODO(ch3c-T2): app.UseMiddleware<CorrelationIdMiddleware>() here. It must run BEFORE request logging,
-//   otherwise the request summary line has no CorrelationId.
+// ch3c-T2: chạy CorrelationIdMiddleware trước request logging để mọi log của request,
+// bao gồm cả dòng tổng kết request, đều có CorrelationId.
+app.UseMiddleware<CorrelationIdMiddleware>();
+
 // TODO(ch3c-T1): one summary line per HTTP request:
 //   app.UseSerilogRequestLogging(o => o.Logger = app.Services.GetRequiredService<Serilog.ILogger>());
 //   (the explicit Logger makes the middleware use this host's logger instead of the static Log.Logger.)
