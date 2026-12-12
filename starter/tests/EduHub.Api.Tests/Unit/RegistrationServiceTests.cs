@@ -111,7 +111,7 @@ public class RegistrationServiceTests : IDisposable
 
     // TODO(ch3c-T3): a [Theory] over all status transitions, e.g.
     //   [InlineData(Pending, Confirmed, true)], [InlineData(Pending, Cancelled, true)], [InlineData(Confirmed, Cancelled, true)],
-    //   [InlineData(Confirmed, Pending, false)], [InlineData(Cancelled, Confirmed, false)], ...
+    //   [Inlingit eData(Confirmed, Pending, false)], [InlineData(Cancelled, Confirmed, false)], ...
     //   Allowed -> ErrorKind.None and the new status is stored; not allowed -> Conflict and the status is unchanged.
     [Theory]
     [InlineData(RegistrationStatus.Pending, RegistrationStatus.Confirmed, true)]
