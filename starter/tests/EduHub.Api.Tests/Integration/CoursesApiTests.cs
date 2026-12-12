@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using EduHub.Api.Dtos;
 using EduHub.Api.Tests.Support;
 
@@ -34,51 +35,75 @@ public class CoursesApiTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public Task CreateCourse_Valid_Returns201_WithLocationHeader()
+    public async Task CreateCourse_Valid_Returns201_WithLocationHeader()
     {
-        // TODO(ch3c-T4): POST /api/courses with a unique title (UniqueTitle) -> 201 and a Location header ending with /api/courses/{id}.
-        Assert.Fail("TODO(ch3c-T4)");
-        return Task.CompletedTask;
+        var title = UniqueTitle("Integration course");
+        var response = await _client.PostJsonAsync("/api/courses",
+            new { title, capacity = 10, fee = 250_000 });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var course = await response.ReadAsync<CourseDto>();
+        Assert.Equal(title, course.Title);
+        Assert.True(course.Id > 0);
+        Assert.NotNull(response.Headers.Location);
+        Assert.EndsWith($"/api/courses/{course.Id}", response.Headers.Location!.ToString());
     }
 
-    // TODO(ch3c-T4): a [Theory] with [InlineData] bodies that must be rejected (title empty or too short, capacity 0, negative fee)
-    //   -> 400, Content-Type application/problem+json, and an "errors" object in the body.
-    [Fact]
-    public Task CreateCourse_InvalidBody_Returns400_ProblemJson()
+    [Theory]
+    [InlineData("", 10, 0)]
+    [InlineData("ab", 10, 0)]
+    [InlineData("Valid title", 0, 0)]
+    [InlineData("Valid title", 10, -1)]
+    public async Task CreateCourse_InvalidBody_Returns400_ProblemJson(string title, int capacity, int fee)
     {
-        Assert.Fail("TODO(ch3c-T4)");
-        return Task.CompletedTask;
-    }
+        var response = await _client.PostJsonAsync("/api/courses", new { title, capacity, fee });
 
-    [Fact]
-    public Task GetCourse_Missing_Returns404_ProblemJson()
-    {
-        // TODO(ch3c-T4): GET /api/courses/999999 -> 404 with application/problem+json.
-        Assert.Fail("TODO(ch3c-T4)");
-        return Task.CompletedTask;
-    }
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
 
-    [Fact]
-    public Task CreateCourse_DuplicateTitle_Returns409()
-    {
-        // TODO(ch3c-T4): POST a course whose title already exists ("Lập trình Web") -> 409.
-        Assert.Fail("TODO(ch3c-T4)");
-        return Task.CompletedTask;
-    }
-
-    [Fact]
-    public Task DeleteCourse_WithRegistrations_Returns409()
-    {
-        // TODO(ch3c-T4): DELETE /api/courses/1 (it has registrations) -> 409.
-        Assert.Fail("TODO(ch3c-T4)");
-        return Task.CompletedTask;
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.True(document.RootElement.TryGetProperty("errors", out var errors));
+        Assert.Equal(JsonValueKind.Object, errors.ValueKind);
     }
 
     [Fact]
-    public Task DeleteCourse_WithoutRegistrations_Returns204_ThenGetReturns404()
+    public async Task GetCourse_Missing_Returns404_ProblemJson()
     {
-        // TODO(ch3c-T4): create a course, DELETE it -> 204, then GET it -> 404.
-        Assert.Fail("TODO(ch3c-T4)");
-        return Task.CompletedTask;
+        var response = await _client.GetAsync("/api/courses/999999");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task CreateCourse_DuplicateTitle_Returns409()
+    {
+        var response = await _client.PostJsonAsync("/api/courses",
+            new { title = "Lập trình Web", capacity = 10, fee = 0 });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteCourse_WithRegistrations_Returns409()
+    {
+        var response = await _client.DeleteAsync("/api/courses/1");
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteCourse_WithoutRegistrations_Returns204_ThenGetReturns404()
+    {
+        var create = await _client.PostJsonAsync("/api/courses",
+            new { title = UniqueTitle("Disposable course"), capacity = 5, fee = 0 });
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        var course = await create.ReadAsync<CourseDto>();
+
+        var delete = await _client.DeleteAsync($"/api/courses/{course.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
+
+        var get = await _client.GetAsync($"/api/courses/{course.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
     }
 }

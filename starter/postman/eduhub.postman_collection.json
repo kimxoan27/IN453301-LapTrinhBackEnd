@@ -1,65 +1,752 @@
 {
   "info": {
-    "name": "EduHub API (ch03c)",
-    "description": "Kiểm thử API EduHub từ bên ngoài (ch3c-T4). Đã có request 01; em thêm các request còn lại theo de-bai.html rồi xuất lại tệp này. Chạy: npx -y newman run postman/eduhub.postman_collection.json -e postman/eduhub.postman_environment.json",
+    "name": "EduHub API (ch03c-T4)",
+    "description": "Integration API checks over HTTP. Run the entire collection against a Development API with a migrated and seeded PostgreSQL database. The course search request intentionally exercises PostgreSQL ILike, which is not supported by the InMemory integration-test provider.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    {
-      "key": "runId",
-      "value": ""
-    },
-    {
-      "key": "courseTitle",
-      "value": ""
-    },
-    {
-      "key": "courseId",
-      "value": ""
-    },
-    {
-      "key": "memberA",
-      "value": ""
-    },
-    {
-      "key": "memberB",
-      "value": ""
-    },
-    {
-      "key": "registrationId",
-      "value": ""
-    }
+    { "key": "runId", "value": "" },
+    { "key": "courseTitle", "value": "" },
+    { "key": "courseId", "value": "" },
+    { "key": "searchTerm", "value": "" },
+    { "key": "deletableCourseId", "value": "" },
+    { "key": "memberAEmail", "value": "" },
+    { "key": "memberAId", "value": "" },
+    { "key": "memberBEmail", "value": "" },
+    { "key": "memberBId", "value": "" },
+    { "key": "registrationAId", "value": "" },
+    { "key": "registrationBId", "value": "" },
+    { "key": "fullCourseId", "value": "" },
+    { "key": "fullRegistrationId", "value": "" }
   ],
   "item": [
     {
-      "name": "01 Health",
-      "event": [
+      "name": "01 Courses",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"Body là Healthy\", () => pm.expect(pm.response.text()).to.eql(\"Healthy\"));",
-              "pm.test(\"Có header X-Correlation-Id do server tạo\", () => pm.expect(pm.response.headers.get(\"X-Correlation-Id\")).to.match(/^[0-9a-f]{32}$/));",
-              "pm.test(\"Phản hồi dưới 1000 ms\", () => pm.expect(pm.response.responseTime).to.be.below(1000));"
-            ]
+          "name": "01 Create course",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', pm.variables.replaceIn('{{$guid}}'));",
+                  "pm.collectionVariables.set('courseTitle', 'T4 Course ' + pm.collectionVariables.get('runId'));",
+                  "pm.collectionVariables.set('searchTerm', pm.collectionVariables.get('runId'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 201 Created', function () { pm.response.to.have.status(201); });",
+                  "const course = pm.response.json();",
+                  "pm.test('Returns a valid course id and title', function () { pm.expect(course.id).to.be.a('number').and.above(0); pm.expect(course.title).to.eql(pm.collectionVariables.get('courseTitle')); });",
+                  "pm.test('Location points to the created course', function () { pm.expect(pm.response.headers.get('Location')).to.include('/api/courses/' + course.id); });",
+                  "pm.collectionVariables.set('courseId', course.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"{{courseTitle}}\",\n  \"capacity\": 10,\n  \"fee\": 250000\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/courses"
+          }
+        },
+        {
+          "name": "02 Search course by title (PostgreSQL)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const courses = pm.response.json();",
+                  "pm.test('Search result includes the course created in this run', function () { pm.expect(courses).to.be.an('array'); pm.expect(courses.some(course => course.id === Number(pm.collectionVariables.get('courseId')))).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/courses?search={{searchTerm}}"
+          }
+        },
+        {
+          "name": "03 Invalid course body returns 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 400 Bad Request', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Returns validation problem details', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'); pm.expect(pm.response.json().errors).to.be.an('object'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"ab\",\n  \"capacity\": 0,\n  \"fee\": -1\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/courses"
+          }
+        },
+        {
+          "name": "04 Duplicate course title returns 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 409 Conflict', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"{{courseTitle}}\",\n  \"capacity\": 10,\n  \"fee\": 0\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/courses"
+          }
+        },
+        {
+          "name": "05 Missing course returns 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 404 Not Found', function () { pm.response.to.have.status(404); });",
+                  "pm.test('Returns problem details', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/courses/999999"
+          }
+        },
+        {
+          "name": "06 Create course to delete",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 201 Created', function () { pm.response.to.have.status(201); });",
+                  "const course = pm.response.json();",
+                  "pm.collectionVariables.set('deletableCourseId', course.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"T4 Disposable {{runId}}\",\n  \"capacity\": 5,\n  \"fee\": 0\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/courses"
+          }
+        },
+        {
+          "name": "07 Delete course without registrations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 204 No Content', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/courses/{{deletableCourseId}}"
+          }
+        },
+        {
+          "name": "08 Deleted course returns 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 404 Not Found after deletion', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/courses/{{deletableCourseId}}"
           }
         }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/health",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "health"
+      ]
+    },
+    {
+      "name": "02 Members",
+      "item": [
+        {
+          "name": "01 Create member A",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Postman Member A\",\n  \"email\": \"{{memberAEmail}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/members"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('memberAEmail', 't4.a.' + pm.collectionVariables.get('runId') + '@dthu.edu.vn');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 201 Created', function () { pm.response.to.have.status(201); });",
+                  "const member = pm.response.json();",
+                  "pm.test('Returns the requested email and a valid id', function () { pm.expect(member.id).to.be.a('number').and.above(0); pm.expect(member.email).to.eql(pm.collectionVariables.get('memberAEmail')); });",
+                  "pm.collectionVariables.set('memberAId', member.id);"
+                ]
+              }
+            }
           ]
+        },
+        {
+          "name": "02 Get member A",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returns the created member', function () { pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('memberAEmail')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/members/{{memberAId}}"
+          }
+        },
+        {
+          "name": "03 Invalid email returns 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 400 Bad Request', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Invalid Email\",\n  \"email\": \"not-an-email\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/members"
+          }
+        },
+        {
+          "name": "04 Duplicate email returns 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 409 Conflict', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Duplicate Member\",\n  \"email\": \"{{memberAEmail}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/members"
+          }
+        },
+        {
+          "name": "05 Missing member returns 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 404 Not Found', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/members/999999"
+          }
+        },
+        {
+          "name": "06 Create member B",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('memberBEmail', 't4.b.' + pm.collectionVariables.get('runId') + '@dthu.edu.vn');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 201 Created', function () { pm.response.to.have.status(201); });",
+                  "const member = pm.response.json();",
+                  "pm.collectionVariables.set('memberBId', member.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Postman Member B\",\n  \"email\": \"{{memberBEmail}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/members"
+          }
         }
-      }
+      ]
+    },
+    {
+      "name": "03 Registrations",
+      "item": [
+        {
+          "name": "01 Register member A",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 201 Created', function () { pm.response.to.have.status(201); });",
+                  "const registration = pm.response.json();",
+                  "pm.test('New registration starts pending', function () { pm.expect(registration.status).to.eql('pending'); });",
+                  "pm.collectionVariables.set('registrationAId', registration.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": {{memberAId}}\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/courses/{{courseId}}/registrations"
+          }
+        },
+        {
+          "name": "02 Register member B",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 201 Created', function () { pm.response.to.have.status(201); });",
+                  "const registration = pm.response.json();",
+                  "pm.collectionVariables.set('registrationBId', registration.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": {{memberBId}}\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/courses/{{courseId}}/registrations"
+          }
+        },
+        {
+          "name": "03 Register same member twice returns 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 409 Conflict', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": {{memberAId}}\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/courses/{{courseId}}/registrations"
+          }
+        },
+        {
+          "name": "04 Confirm member A registration",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Status is confirmed', function () { pm.expect(pm.response.json().status).to.eql('confirmed'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"confirmed\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/registrations/{{registrationAId}}"
+          }
+        },
+        {
+          "name": "05 Cancel member A registration",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Status is cancelled', function () { pm.expect(pm.response.json().status).to.eql('cancelled'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"cancelled\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/registrations/{{registrationAId}}"
+          }
+        },
+        {
+          "name": "06 Confirm cancelled registration returns 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 409 Conflict', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"confirmed\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/registrations/{{registrationAId}}"
+          }
+        },
+        {
+          "name": "07 Confirm member B registration",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Status is confirmed', function () { pm.expect(pm.response.json().status).to.eql('confirmed'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"confirmed\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/registrations/{{registrationBId}}"
+          }
+        },
+        {
+          "name": "08 Filter registrations by confirmed status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const registrations = pm.response.json();",
+                  "pm.test('Only the confirmed registration is returned', function () { pm.expect(registrations).to.be.an('array').with.lengthOf(1); pm.expect(registrations[0].id).to.eql(Number(pm.collectionVariables.get('registrationBId'))); pm.expect(registrations[0].status).to.eql('confirmed'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/courses/{{courseId}}/registrations?status=confirmed"
+          }
+        },
+        {
+          "name": "09 Delete course with registrations returns 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 409 Conflict', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/courses/{{courseId}}"
+          }
+        },
+        {
+          "name": "10 Create capacity-one course",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 201 Created', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('fullCourseId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"T4 Full Course {{runId}}\",\n  \"capacity\": 1,\n  \"fee\": 0\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/courses"
+          }
+        },
+        {
+          "name": "11 First registration in capacity-one course",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 201 Created', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('fullRegistrationId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": {{memberAId}}\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/courses/{{fullCourseId}}/registrations"
+          }
+        },
+        {
+          "name": "12 Course is full returns 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 409 Conflict', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": {{memberBId}}\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/courses/{{fullCourseId}}/registrations"
+          }
+        },
+        {
+          "name": "13 Missing course registration returns 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 404 Not Found', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": {{memberAId}}\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/courses/999999/registrations"
+          }
+        },
+        {
+          "name": "14 Missing member registration returns 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 404 Not Found', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": 999999\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/courses/{{courseId}}/registrations"
+          }
+        },
+        {
+          "name": "15 Member id zero returns 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Returns 400 Bad Request', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"memberId\": 0\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/courses/{{courseId}}/registrations"
+          }
+        }
+      ]
     }
   ]
 }
