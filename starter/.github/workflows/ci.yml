@@ -7,10 +7,35 @@ on:
   pull_request:
     branches: [main]
 
-# TODO(ch3c-T6): jobs
-#   test    (ubuntu-latest): actions/checkout@v4, actions/setup-dotnet@v4 (10.0.x), then
-#                            dotnet restore, dotnet build --no-restore -c Release, dotnet test --no-build -c Release --collect:"XPlat Code Coverage"
-#   docker  (needs: test):   actions/checkout@v4, then docker build -t eduhub-api:${{ github.sha }} .
-#   A red test must stop the pipeline: the docker job must not run when test fails.
-#   Optional (Challenge T7): job api-test that runs docker compose up -d --build --wait, curl /health, then Newman.
-jobs: {}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore -c Release
+
+      - name: Test
+        run: dotnet test --no-build -c Release --collect:"XPlat Code Coverage"
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t eduhub-api:${{ github.sha }} .
